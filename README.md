@@ -53,28 +53,43 @@ for the shared roadmap.
 
 ## Installation
 
-Requires MATLAB R2023a or later.
+Requires MATLAB R2023a or later and zarr-matlab 0.4.0 or later. Download
+`hdmf-zarr-matlab-<version>.mltbx` from the
+[releases page](https://github.com/catalystneuro/hdmf-zarr-matlab/releases).
 
-1. Install [zarr-matlab](https://github.com/catalystneuro/zarr-matlab/releases)
-   from its `.mltbx` release file. The release this package is tested with
-   is `ZARR_MATLAB_VERSION` in `.github/workflows/release.yml`.
-2. Install `hdmf-zarr-matlab-<version>.mltbx` from the
-   [releases page](https://github.com/catalystneuro/hdmf-zarr-matlab/releases).
+**MATLAB R2026b or later.** `mpminstall` installs the package and, when it is
+missing, zarr-matlab from File Exchange:
 
-Open each `.mltbx` file in MATLAB, or call
-`matlab.addons.install("<file>.mltbx")`.
+```matlab
+mpminstall("hdmf-zarr-matlab-<version>.mltbx")
+```
+
+**MATLAB R2023a to R2026a.** Install zarr-matlab first, from the `.mltbx`
+on its [releases page](https://github.com/catalystneuro/zarr-matlab/releases),
+then this package:
+
+```matlab
+matlab.addons.install("zarr-matlab-<version>.mltbx")
+matlab.addons.install("hdmf-zarr-matlab-<version>.mltbx")
+```
+
+`matlab.addons.install` installs the package without its dependencies, in
+R2026b as well.
 
 ## Releasing
 
 1. In a pull request, set `version` under `[[package]]` in `matlab.toml`.
-2. After it is merged, run the **Prepare release** workflow
-   (`.github/workflows/release.yml`) on `main`, or push the tag
-   `v<version>`.
-3. The workflow tests every supported MATLAB release on Linux, Windows and
-   macOS, builds the `.mltbx` with `buildtool package` (MATLAB R2026b or
-   later), installs it on the same releases and platforms, and creates a
-   draft GitHub release with the `.mltbx` attached. Edit the notes and
-   publish it.
+2. Merging it into `main` starts the **Prepare release** workflow
+   (`.github/workflows/release.yml`). It tests every supported MATLAB release
+   on Linux, Windows and macOS against the zarr-matlab release named by the
+   lower bound of `zarr_matlab` in `[dependencies]`, builds the `.mltbx` with
+   `buildtool package` (MATLAB R2026b or later), installs it on the same
+   releases and platforms, and creates a draft GitHub release
+   `v<version>` with the `.mltbx` attached.
+3. Edit the notes of the draft and publish it. Publishing creates the tag.
+
+To retry a failed release, run the workflow by hand on `main`. A run for a
+version whose draft already exists replaces the draft's `.mltbx`.
 
 ## License
 
