@@ -51,6 +51,31 @@ MatNWB integration design. See
 [matzarr/PLAN.md](https://github.com/catalystneuro/matzarr/blob/main/PLAN.md)
 for the shared roadmap.
 
+## Installation
+
+Requires MATLAB R2023a or later.
+
+1. Install [zarr-matlab](https://github.com/catalystneuro/zarr-matlab/releases)
+   from its `.mltbx` release file. The release this package is tested with
+   is `ZARR_MATLAB_VERSION` in `.github/workflows/release.yml`.
+2. Install `hdmf-zarr-matlab-<version>.mltbx` from the
+   [releases page](https://github.com/catalystneuro/hdmf-zarr-matlab/releases).
+
+Open each `.mltbx` file in MATLAB, or call
+`matlab.addons.install("<file>.mltbx")`.
+
+## Releasing
+
+1. In a pull request, set `version` under `[[package]]` in `matlab.toml`.
+2. After it is merged, run the **Prepare release** workflow
+   (`.github/workflows/release.yml`) on `main`, or push the tag
+   `v<version>`.
+3. The workflow tests every supported MATLAB release on Linux, Windows and
+   macOS, builds the `.mltbx` with `buildtool package` (MATLAB R2026b or
+   later), installs it on the same releases and platforms, and creates a
+   draft GitHub release with the `.mltbx` attached. Edit the notes and
+   publish it.
+
 ## License
 
 MIT. A [CatalystNeuro](https://catalystneuro.com) project.
