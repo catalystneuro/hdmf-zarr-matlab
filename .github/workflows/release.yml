@@ -1,0 +1,259 @@
+name: Prepare release
+
+# Builds and tests the toolbox for the version in matlab.toml, then creates or
+# updates a draft GitHub release v<version> with the .mltbx attached.
+# Merging a change to matlab.toml into main starts it; a run whose version
+# already has a tag stops after the version job. Run it by hand on main to
+# retry a failed release of the current version.
+
+on:
+  push:
+    branches: [main]
+    paths: [matlab.toml]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # Pinned hdmf-zarr release; must match ci.yml.
+  HDMF_ZARR_VERSION: 0.14.0
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  version:
+    name: Read version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      zarr_matlab_version: ${{ steps.read.outputs.zarr_matlab_version }}
+      release: ${{ steps.read.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Read the versions in matlab.toml
+        id: read
+        run: |
+          read -r version zarrMatlabRange < <(python3 -c '
+          import tomllib
+          project = tomllib.load(open("matlab.toml", "rb"))
+          print(project["package"][0]["version"], project["dependencies"]["zarr"]["version"])
+          ')
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error file=matlab.toml::The package version '$version' is not in major.minor.patch form."
+            exit 1
+          fi
+          if [[ ! "$zarrMatlabRange" =~ ^\>=([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error file=matlab.toml::The zarr version range '$zarrMatlabRange' is not in >=major.minor.patch form."
+            exit 1
+          fi
+          zarrMatlabVersion="${BASH_REMATCH[1]}"
+
+          if [ "$GITHUB_REF_NAME" != "main" ]; then
+            echo "::error::Run this workflow on main, not on $GITHUB_REF_NAME."
+            exit 1
+          fi
+          release=true
+          if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+              echo "::error file=matlab.toml::Version $version is already released. Bump the version in matlab.toml."
+              exit 1
+            fi
+            echo "::notice::Version $version is already released; nothing to do."
+            release=false
+          fi
+          echo "Version $version, tested with zarr-matlab $zarrMatlabVersion, release: $release"
+          {
+            echo "version=$version"
+            echo "zarr_matlab_version=$zarrMatlabVersion"
+            echo "release=$release"
+          } >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Test (${{ matrix.release }}, ${{ matrix.os }})
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Every release from the oldest in release-compatibility in matlab.toml.
+        release: [R2023a, R2023b, R2024a, R2024b, R2025a, R2025b, R2026a, R2026b]
+        exclude:
+          # zarr-matlab ships MEX binaries for Apple silicon only, and R2023a
+          # runs on Apple silicon only as an Intel build.
+          - os: macos-latest
+            release: R2023a
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: .github/workflows/release.yml
+      - name: Install hdmf-zarr (pinned) + pynwb
+        run: pip install "hdmf-zarr==${HDMF_ZARR_VERSION}" pynwb
+      - name: Generate fixtures
+        run: |
+          python tools/make_nwb_fixture.py scratch/fixture.nwb.zarr
+          python tools/make_compound_fixture.py scratch/fixture.compound.zarr
+
+      # The oldest zarr-matlab release that matlab.toml accepts.
+      - name: Download zarr-matlab
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "v${{ needs.version.outputs.zarr_matlab_version }}" -R catalystneuro/zarr-matlab -p '*.mltbx' -D dependencies
+
+      - uses: matlab-actions/setup-matlab@v3
+        with:
+          release: ${{ matrix.release }}
+          cache: true
+
+      - name: Run tests and write the conventions fixture
+        uses: matlab-actions/run-command@v3
+        with:
+          command: |
+            zarrFile = dir(fullfile("dependencies", "zarr-matlab-*.mltbx"));
+            matlab.addons.install(fullfile(zarrFile.folder, zarrFile.name), true);
+            setenv("ZARR_MATLAB_PATH", fileparts(fileparts(which("zarr.create"))));
+            addpath(fullfile(pwd, "tools"));
+            run_tests();
+            make_write_fixture("write_fixture.zarr");
+
+      - name: Validate MATLAB-written conventions with hdmf-zarr
+        run: python tools/validate_conventions.py write_fixture.zarr
+
+  package:
+    name: Package toolbox
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    # On Linux and Windows, MATLAB R2026b Update 1 crashes while exiting after
+    # buildtool has opened the matlab.toml project, which fails the step after
+    # a successful build. The macOS build exits normally. The package holds
+    # only M-files, so the platform it is built on does not matter.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # PackageTask needs R2026b or later.
+      - uses: matlab-actions/setup-matlab@v3
+        with:
+          release: latest
+
+      - name: Package
+        uses: matlab-actions/run-command@v3
+        with:
+          command: buildtool package
+      - name: Name the package after its version
+        run: |
+          mv release/hdmf-zarr-matlab.mltbx "release/hdmf-zarr-matlab-${{ needs.version.outputs.version }}.mltbx"
+          unzip -l release/*.mltbx
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mltbx
+          path: release/*.mltbx
+          if-no-files-found: error
+
+  verify-installation:
+    name: Install (${{ matrix.release }}, ${{ matrix.os }})
+    needs: [version, package]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        release: [R2023a, R2023b, R2024a, R2024b, R2025a, R2025b, R2026a, R2026b]
+        exclude:
+          - os: macos-latest
+            release: R2023a
+    steps:
+      # Checked out into a subfolder, so that only the installed +hdmf is on
+      # the MATLAB path.
+      - uses: actions/checkout@v7
+        with:
+          path: repository
+      - uses: actions/download-artifact@v8
+        with:
+          name: mltbx
+          path: packages
+      - name: Download zarr-matlab
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "v${{ needs.version.outputs.zarr_matlab_version }}" -R catalystneuro/zarr-matlab -p '*.mltbx' -D dependencies
+
+      - uses: matlab-actions/setup-matlab@v3
+        with:
+          release: ${{ matrix.release }}
+          cache: true
+
+      - name: Install the toolbox and write a store
+        uses: matlab-actions/run-command@v3
+        with:
+          command: |
+            hdmfFile = dir(fullfile("packages", "hdmf-zarr-matlab-*.mltbx"));
+            hdmfFile = fullfile(hdmfFile.folder, hdmfFile.name);
+            if isMATLABReleaseOlderThan("R2026b")
+                % mpminstall in these releases cannot install a package built
+                % with R2026b, and matlab.addons.install does not install
+                % dependencies, so zarr-matlab is installed first.
+                zarrFile = dir(fullfile("dependencies", "zarr-matlab-*.mltbx"));
+                disp(matlab.addons.install(fullfile(zarrFile.folder, zarrFile.name), true));
+                disp(matlab.addons.install(hdmfFile, true));
+            else
+                % Installs zarr from File Exchange, as a user's
+                % mpminstall does.
+                disp(mpminstall(hdmfFile, Prompt=false));
+            end
+            zarrRoot = fileparts(fileparts(which("zarr.create")));
+            mexFiles = dir(fullfile(zarrRoot, "+zarr", "+internal", "*." + mexext));
+            assert(~isempty(mexFiles), "release:MissingMex", ...
+                "The installed zarr-matlab in %s has no MEX codecs for %s.", zarrRoot, mexext);
+            fprintf("hdmf-zarr-matlab: %s\nzarr-matlab: %s\n", which("hdmf.zarr.open"), zarrRoot);
+            addpath(fullfile(pwd, "repository", "tools"));
+            storePath = fullfile(tempdir, "write_fixture.zarr");
+            make_write_fixture(storePath);
+            f = hdmf.zarr.open(storePath);
+            disp(f.resolve("acquisition/device"));
+
+  release:
+    name: Create or update draft release
+    needs: [version, test, verify-installation]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: mltbx
+          path: packages
+      # A draft release creates its tag only when it is published. Until then,
+      # a later run for the same version replaces the .mltbx and the target
+      # commit of the draft and keeps its notes.
+      - name: Create or update draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ needs.version.outputs.version }}
+        run: |
+          if gh release view "$TAG" --json isDraft --jq .isDraft > is-draft.txt 2> /dev/null; then
+            if [ "$(cat is-draft.txt)" != "true" ]; then
+              echo "::error::Release $TAG is already published."
+              exit 1
+            fi
+            gh release upload "$TAG" packages/*.mltbx --clobber
+            gh release edit "$TAG" --target "$GITHUB_SHA"
+          else
+            gh release create "$TAG" packages/*.mltbx \
+              --draft \
+              --generate-notes \
+              --target "$GITHUB_SHA" \
+              --title "$TAG"
+          fi

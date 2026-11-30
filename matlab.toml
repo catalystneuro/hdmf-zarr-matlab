@@ -1,0 +1,24 @@
+name = "hdmf-zarr-matlab"
+
+[folders]
+test = ["tests"]
+
+# mpminstall (R2026b and later) installs zarr (zarr-matlab) with this package.
+# The release workflow tests against the release named by the lower bound,
+# so the range must have the form ">=major.minor.patch".
+[dependencies]
+zarr = {version = ">=0.4.1", id = "7db4372e-2f14-4a52-9d5a-6a4bd3b6a501"}
+
+# The package is built from build/package, which the "stage" task in
+# buildfile.m fills with +hdmf, README.md and LICENSE.
+[[package]]
+name = "hdmf_zarr_matlab"
+display-name = "hdmf-zarr-matlab"
+version = "0.1.0"
+id = "9ac12dda-9b56-483b-841a-361c95bf44ad"
+package-root = "build/package"
+summary = "Read and write hdmf-zarr storage conventions (links and object references) on Zarr v3 stores"
+release-compatibility = ">=23.1.*"
+output-file-name = "hdmf-zarr-matlab.mltbx"
+output-folder = "release"
+provider = {name = "Ben Dichter", organization = "CatalystNeuro"}

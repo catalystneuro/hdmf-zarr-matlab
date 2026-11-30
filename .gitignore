@@ -1,3 +1,6 @@
 .venv/
 scratch/
 *.mex*
+build/
+release/
+.buildtool/
