@@ -3,11 +3,11 @@ name = "hdmf-zarr-matlab"
 [folders]
 test = ["tests"]
 
-# mpminstall (R2026b and later) installs zarr_matlab with this package.
+# mpminstall (R2026b and later) installs zarr (zarr-matlab) with this package.
 # The release workflow tests against the release named by the lower bound,
 # so the range must have the form ">=major.minor.patch".
 [dependencies]
-zarr_matlab = {version = ">=0.4.0", id = "7db4372e-2f14-4a52-9d5a-6a4bd3b6a501"}
+zarr = {version = ">=0.4.1", id = "7db4372e-2f14-4a52-9d5a-6a4bd3b6a501"}
 
 # The package is built from build/package, which the "stage" task in
 # buildfile.m fills with +hdmf, README.md and LICENSE.

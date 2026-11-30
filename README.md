@@ -53,7 +53,7 @@ for the shared roadmap.
 
 ## Installation
 
-Requires MATLAB R2023a or later and zarr-matlab 0.4.0 or later. Download
+Requires MATLAB R2023a or later and zarr-matlab 0.4.1 or later. Download
 `hdmf-zarr-matlab-<version>.mltbx` from the
 [releases page](https://github.com/catalystneuro/hdmf-zarr-matlab/releases).
 
@@ -82,7 +82,7 @@ R2026b as well.
 2. Merging it into `main` starts the **Prepare release** workflow
    (`.github/workflows/release.yml`). It tests every supported MATLAB release
    on Linux, Windows and macOS against the zarr-matlab release named by the
-   lower bound of `zarr_matlab` in `[dependencies]`, builds the `.mltbx` with
+   lower bound of `zarr` in `[dependencies]`, builds the `.mltbx` with
    `buildtool package` (MATLAB R2026b or later), installs it on the same
    releases and platforms, and creates a draft GitHub release
    `v<version>` with the `.mltbx` attached.

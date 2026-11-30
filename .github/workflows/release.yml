@@ -42,14 +42,14 @@ jobs:
           read -r version zarrMatlabRange < <(python3 -c '
           import tomllib
           project = tomllib.load(open("matlab.toml", "rb"))
-          print(project["package"][0]["version"], project["dependencies"]["zarr_matlab"]["version"])
+          print(project["package"][0]["version"], project["dependencies"]["zarr"]["version"])
           ')
           if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error file=matlab.toml::The package version '$version' is not in major.minor.patch form."
             exit 1
           fi
           if [[ ! "$zarrMatlabRange" =~ ^\>=([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
-            echo "::error file=matlab.toml::The zarr_matlab version range '$zarrMatlabRange' is not in >=major.minor.patch form."
+            echo "::error file=matlab.toml::The zarr version range '$zarrMatlabRange' is not in >=major.minor.patch form."
             exit 1
           fi
           zarrMatlabVersion="${BASH_REMATCH[1]}"
@@ -208,7 +208,7 @@ jobs:
                 disp(matlab.addons.install(fullfile(zarrFile.folder, zarrFile.name), true));
                 disp(matlab.addons.install(hdmfFile, true));
             else
-                % Installs zarr_matlab from File Exchange, as a user's
+                % Installs zarr from File Exchange, as a user's
                 % mpminstall does.
                 disp(mpminstall(hdmfFile, Prompt=false));
             end
