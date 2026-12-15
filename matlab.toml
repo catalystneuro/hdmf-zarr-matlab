@@ -7,7 +7,7 @@ test = ["tests"]
 # The release workflow tests against the release named by the lower bound,
 # so the range must have the form ">=major.minor.patch".
 [dependencies]
-zarr = {version = ">=0.4.1", id = "7db4372e-2f14-4a52-9d5a-6a4bd3b6a501"}
+zarr = {version = ">=0.5.0", id = "7db4372e-2f14-4a52-9d5a-6a4bd3b6a501"}
 
 # The package is built from build/package, which the "stage" task in
 # buildfile.m fills with +hdmf, README.md and LICENSE.

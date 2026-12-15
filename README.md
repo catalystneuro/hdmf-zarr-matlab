@@ -53,7 +53,7 @@ for the shared roadmap.
 
 ## Installation
 
-Requires MATLAB R2023a or later and zarr-matlab 0.4.1 or later. Download
+Requires MATLAB R2023a or later and zarr-matlab 0.5.0 or later. Download
 `hdmf-zarr-matlab-<version>.mltbx` from the
 [releases page](https://github.com/catalystneuro/hdmf-zarr-matlab/releases).
 
